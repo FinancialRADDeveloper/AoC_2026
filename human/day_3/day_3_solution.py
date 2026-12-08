@@ -1,4 +1,5 @@
 from typing import List
+from itertools import combinations
 
 def find_tree_squares_in_forest_map(fm: List) -> int:
     num_squares_found = 0
@@ -26,7 +27,42 @@ def find_tree_squares_in_forest_map(fm: List) -> int:
 
     return num_squares_found
 
+def find_squares_with_rotation(forest_map: List[str]) -> int:
+    """Count squares formed by four trees, including rotated squares."""
+    # Coordinates are (column, row), with rows increasing down the map.
+    tree_positions = {
+        (column, row_index)
+        for row_index, row in enumerate(forest_map)
+        for column, cell in enumerate(row)
+        if cell == '#'
+    }
 
+    unique_squares = set()
+
+    # Any pair of trees could be the endpoints of a square's side.
+    for (start_x, start_y), (end_x, end_y) in combinations(tree_positions, 2):
+        side_dx = end_x - start_x
+        side_dy = end_y - start_y
+
+        # Swapping the offsets and negating one gives a perpendicular side
+        # of the same length. Try both sides of the chosen tree pair.
+        perpendicular_offsets = [
+            (-side_dy, side_dx),
+            (side_dy, -side_dx),
+        ]
+        for offset_x, offset_y in perpendicular_offsets:
+            opposite_start = (start_x + offset_x, start_y + offset_y)
+            opposite_end = (end_x + offset_x, end_y + offset_y)
+
+            if opposite_start in tree_positions and opposite_end in tree_positions:
+                # Each side can discover the same square. An unordered,
+                # immutable set of corners identifies it only once.
+                unique_squares.add(frozenset({
+                    (start_x, start_y), (end_x, end_y),
+                    opposite_start, opposite_end,
+                }))
+
+    return len(unique_squares)
 
 
 if __name__ == '__main__':
@@ -82,4 +118,7 @@ if __name__ == '__main__':
 
         num_squares_found = find_tree_squares_in_forest_map(fm)
 
-        print(f"Forest Map{fm=}  \n contains {num_squares_found} squares")
+        print(f"Forest Map {fm=}  \n contains {num_squares_found} squares")
+
+        num_squares_rotation_allowed = find_squares_with_rotation(fm)
+        print(f"Forest Map {fm=}  \n contains {num_squares_rotation_allowed} squares [with rotation allowed]")
