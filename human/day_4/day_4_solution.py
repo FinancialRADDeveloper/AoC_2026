@@ -95,4 +95,5 @@ if __name__ == '__main__':
     # We need to remove the new lines
 
     full_joined_barcode = read_barcodes_into_single_barcode('full_input.txt')
+    # here we can skip the looping and just run the algo on the one full barcode we created.
     print(f"Total instructions: {find_minimum_instructions(full_joined_barcode)}")
