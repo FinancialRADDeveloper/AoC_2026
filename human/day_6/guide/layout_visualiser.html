@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Day 6 - rebuild the layout (sample)</title>
+<style>
+body{font-family:Segoe UI,sans-serif;background:#1e1e2e;color:#eee;display:flex;gap:40px;padding:30px}
+svg{background:#2a2a3c;border-radius:12px}
+button{font-size:16px;padding:8px 14px;margin:4px;border:0;border-radius:6px;background:#4a7cff;color:#fff;cursor:pointer}
+button:hover{background:#6a93ff}
+table{border-collapse:collapse;margin-top:10px}
+td,th{border:1px solid #555;padding:5px 12px;text-align:center}
+#msg{margin:10px 0;min-height:80px;font-size:17px;max-width:430px}
+.q{color:#aaa;font-size:14px}
+</style></head><body>
+<div>
+<h2>Rebuilding the grid from the wiring (sample)</h2>
+<svg id="g" width="430" height="430"></svg>
+<div><button id="next">Next stage</button><button id="reset">Reset</button></div>
+<div id="msg"></div>
+</div>
+<div>
+<h2>Working</h2>
+<div class="q">Choose corner A (a light with only 2 wires): <span id="pick"></span><br>
+<span id="info"></span><br>N = 3 (9 lights = 3x3).</div>
+<table id="t"></table>
+</div>
+<script>
+const edges=[[7,8],[6,9],[6,8],[1,4],[1,6],[5,7],[5,6],[5,2],[9,2],[9,4],[3,1],[8,3]];
+const adj={};edges.forEach(([a,b])=>{(adj[a]??=new Set).add(b);(adj[b]??=new Set).add(a)});
+const ids=Object.keys(adj).map(Number).sort((a,b)=>a-b),N=Math.sqrt(ids.length);
+const anchors={1:[11,20],2:[10,22],3:[12,20]};
+const bfs=s=>{const d={[s]:0},q=[s];while(q.length){const c=q.shift();for(const n of adj[c])if(!(n in d)){d[n]=d[c]+1;q.push(n)}}return d};
+const corners=ids.filter(i=>adj[i].size==2);
+let A,B,dA,dB,rc,fit,map,gridPos;
+// try the 8 flips/rotations, keep the one that fits all three anchors
+const T=[(r,c)=>[r,c],(r,c)=>[r,N-1-c],(r,c)=>[N-1-r,c],(r,c)=>[N-1-r,N-1-c],
+ (r,c)=>[c,r],(r,c)=>[c,N-1-r],(r,c)=>[N-1-c,r],(r,c)=>[N-1-c,N-1-r]];
+const names=["as is","mirror left-right","mirror up-down","rotate 180","transpose","rotate","rotate other way","anti-transpose"];
+function setup(a){
+ A=a;dA=bfs(A);
+ B=corners.find(c=>dA[c]==N-1);   // an adjacent corner: exactly N-1 steps from A
+ dB=bfs(B);rc={};
+ ids.forEach(i=>rc[i]=[(dA[i]+dB[i]-(N-1))/2,(dA[i]-dB[i]+(N-1))/2]);
+ fit=null;
+ T.forEach((t,k)=>{const [r1,c1]=t(...rc[1]);const sh=[anchors[1][0]-r1,anchors[1][1]-c1];
+  if(Object.keys(anchors).every(x=>{const [r,c]=t(...rc[x]);return r+sh[0]==anchors[x][0]&&c+sh[1]==anchors[x][1]}))fit??={k,sh,t}});
+ map={};ids.forEach(i=>{const [r,c]=fit.t(...rc[i]);map[i]=[r+fit.sh[0],c+fit.sh[1]]});
+ gridPos={};ids.forEach(i=>gridPos[i]=[80+rc[i][1]*135,80+rc[i][0]*135]);
+ document.getElementById("info").textContent=`Corner A = light ${A}; corner B = light ${B} (a corner exactly N-1 = ${N-1} steps from A, so it shares an edge).`}
+const scrambled={4:[70,300],9:[320,60],2:[110,90],1:[350,330],6:[200,200],5:[60,180],3:[230,370],8:[370,190],7:[160,40]};
+const NS="http://www.w3.org/2000/svg",svg=document.getElementById("g");
+const mk=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
+const cur={};ids.forEach(i=>cur[i]=[...scrambled[i]]);
+const lines=edges.map(([a,b])=>{const l=mk("line",{stroke:"#777","stroke-width":3});svg.append(l);return[a,b,l]});
+const circ={},lab={};
+ids.forEach(i=>{circ[i]=mk("circle",{r:28,fill:"#444",stroke:"#aaa","stroke-width":2});svg.append(circ[i]);
+ lab[i]=mk("text",{"text-anchor":"middle","font-size":15,fill:"#ddd"});svg.append(lab[i])});
+const msgs=()=>[
+ "Start: the lights in a random layout. We only know the wires.",
+ `Stage 1a: BFS from corner A (light ${A}). Each light shows A: = number of steps (wires) from corner ${A}. This always equals row + col.`,
+ `Stage 1b: BFS from corner B (light ${B}). Each light shows B: = number of steps from corner ${B}. This always equals row + (N-1-col).`,
+ "Stage 2: solve  row=(A+B-(N-1))/2,  col=(A-B+(N-1))/2  (A and B = steps from each corner).  Lights slide to (row,col). The grid has appeared from the wiring alone!",
+ "Stage 3: try the 8 flips/rotations, add a shift so lights 1, 2, 3 land on (11,20), (10,22), (12,20). Now every light has a map address. Light 7 = (12,22)."];
+let stage=0,anim=null;
+function draw(){ids.forEach(i=>{circ[i].setAttribute("cx",cur[i][0]);circ[i].setAttribute("cy",cur[i][1]);
+ lab[i].setAttribute("x",cur[i][0]);lab[i].setAttribute("y",cur[i][1]+5)});
+ lines.forEach(([a,b,l])=>{l.setAttribute("x1",cur[a][0]);l.setAttribute("y1",cur[a][1]);l.setAttribute("x2",cur[b][0]);l.setAttribute("y2",cur[b][1])})}
+function text(){ids.forEach(i=>{lab[i].textContent=stage==0?i:stage==1?`${i} A:${dA[i]}`:stage==2?`${i} B:${dB[i]}`:stage==3?`${i} (${rc[i]})`:`${i} (${map[i]})`;
+ circ[i].setAttribute("fill",stage==0?"#444":stage==1?"#ffd54f":stage==2?"#4fc3f7":stage==3?"#81c784":"#ba68c8");
+ lab[i].setAttribute("fill",stage==0?"#ddd":"#000");lab[i].setAttribute("font-size",stage>=3?13:14)});
+ document.getElementById("msg").textContent=msgs()[stage];table()}
+function moveTo(target,done){const from={};ids.forEach(i=>from[i]=[...cur[i]]);let t=0;clearInterval(anim);
+ anim=setInterval(()=>{t+=0.05;const e=t>=1?1:1-Math.pow(1-t,3);
+  ids.forEach(i=>cur[i]=[from[i][0]+(target[i][0]-from[i][0])*e,from[i][1]+(target[i][1]-from[i][1])*e]);draw();
+  if(t>=1){clearInterval(anim);done&&done()}},20)}
+function table(){let h=`<tr><th>Light</th><th>Steps from corner A (${A})</th><th>Steps from corner B (${B})</th><th>row,col</th><th>map x,y</th></tr>`;
+ ids.forEach(i=>h+=`<tr><td>${i}</td><td>${stage>=1?dA[i]:""}</td><td>${stage>=2?dB[i]:""}</td><td>${stage>=3?rc[i].join(","):""}</td><td>${stage>=4?map[i].join(","):""}</td></tr>`);
+ h+=stage>=4?`<tr><td colspan=5>Orientation used: ${names[fit.k]}, shift ${fit.sh}</td></tr>`:"";
+ document.getElementById("t").innerHTML=h}
+document.getElementById("next").onclick=()=>{if(stage>=4)return;stage++;text();if(stage==3)moveTo(gridPos)};
+function restart(a){setup(a);stage=0;clearInterval(anim);ids.forEach(i=>cur[i]=[...scrambled[i]]);draw();text()}
+document.getElementById("reset").onclick=()=>restart(A);
+corners.forEach(c=>{const b=document.createElement("button");b.textContent=c;b.onclick=()=>restart(c);document.getElementById("pick").append(b)});
+restart(corners.includes(4)?4:corners[0]);
+</script></body></html>
