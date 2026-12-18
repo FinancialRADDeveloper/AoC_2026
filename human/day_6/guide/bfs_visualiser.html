@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Day 6 - BFS centre finder</title>
+<style>
+body{font-family:Segoe UI,sans-serif;background:#1e1e2e;color:#eee;display:flex;gap:40px;padding:30px}
+svg{background:#2a2a3c;border-radius:12px}
+button{font-size:16px;padding:8px 14px;margin:4px;border:0;border-radius:6px;background:#4a7cff;color:#fff;cursor:pointer}
+button:hover{background:#6a93ff}
+table{border-collapse:collapse;margin-top:10px}
+td,th{border:1px solid #555;padding:6px 14px;text-align:center}
+tr.win td{background:#2e7d32;font-weight:bold}
+#msg{margin:10px 0;min-height:48px;font-size:17px;max-width:420px}
+.q{color:#aaa;font-size:14px}
+</style></head><body>
+<div>
+<h2>BFS from one light</h2>
+<svg id="g" width="420" height="420"></svg>
+<div><button id="step">Step (next ring)</button><button id="reset">Reset</button></div>
+<div class="q">Click any light to choose the BFS start.</div>
+<div id="msg"></div>
+</div>
+<div>
+<h2>Eccentricity table</h2>
+<div class="q">Eccentricity = distance to the farthest light.<br>Filled in when a BFS finishes.</div>
+<button id="all">Run BFS from every light</button>
+<table id="t"></table>
+<div id="res" style="margin-top:12px;font-size:18px"></div>
+</div>
+<script>
+const layout=[[4,9,2],[1,6,5],[3,8,7]];
+const edges=[[7,8],[6,9],[6,8],[1,4],[1,6],[5,7],[5,6],[5,2],[9,2],[9,4],[3,1],[8,3]];
+const adj={};edges.forEach(([a,b])=>{(adj[a]??=new Set).add(b);(adj[b]??=new Set).add(a)});
+const pos={};layout.forEach((r,i)=>r.forEach((id,j)=>pos[id]={x:80+j*130,y:80+i*130}));
+const colours=["#ffd54f","#ff8a65","#ba68c8","#4fc3f7","#81c784","#e57373"];
+const ecc={};let start=null,dist,frontier,ring,done;
+const svg=document.getElementById("g"),NS="http://www.w3.org/2000/svg";
+function mk(t,a){const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e}
+edges.forEach(([a,b])=>svg.append(mk("line",{x1:pos[a].x,y1:pos[a].y,x2:pos[b].x,y2:pos[b].y,stroke:"#777","stroke-width":3})));
+const circ={},lab={};
+for(const id in pos){
+ const c=mk("circle",{cx:pos[id].x,cy:pos[id].y,r:28,fill:"#444",stroke:"#aaa","stroke-width":2,style:"cursor:pointer"});
+ c.onclick=()=>begin(+id);svg.append(c);circ[id]=c;
+ const l=mk("text",{x:pos[id].x,y:pos[id].y+6,"text-anchor":"middle","font-size":18,fill:"#000","pointer-events":"none"});
+ svg.append(l);lab[id]=l}
+const msg=t=>document.getElementById("msg").textContent=t;
+function paint(){for(const id in circ){const d=dist?.[id];
+ circ[id].setAttribute("fill",d===undefined?"#444":colours[d%colours.length]);
+ circ[id].setAttribute("stroke",+id===start?"#fff":"#aaa");
+ circ[id].setAttribute("stroke-width",+id===start?6:2);
+ lab[id].textContent=d===undefined?id:id+" ("+d+")";
+ lab[id].setAttribute("fill",d===undefined?"#ddd":"#000")}}
+function begin(s){start=s;dist={[s]:0};frontier=[s];ring=0;done=false;paint();
+ msg(`Start at light ${s}: distance 0. Press Step.`)}
+function advance(){
+ const next=[];
+ for(const n of frontier)for(const m of adj[n])if(dist[m]===undefined){dist[m]=ring+1;next.push(m)}
+ if(!next.length){done=true;return false}
+ ring++;frontier=next;return true}
+function finish(){ecc[start]=ring;renderTable()}
+document.getElementById("step").onclick=()=>{
+ if(start===null)return msg("Click a light first.");
+ if(done)return;
+ if(advance()){paint();msg(`Ring ${ring}: lights ${frontier.join(", ")} are ${ring} step(s) away.`)}
+ else{finish();paint();msg(`Nothing new left. Farthest distance from ${start} = ${ring}. Saved in table.`)}};
+document.getElementById("reset").onclick=()=>{start=null;dist=null;paint();msg("")};
+document.getElementById("all").onclick=()=>{
+ for(const id in pos){begin(+id);while(advance());ecc[id]=ring}
+ begin(+Object.keys(pos)[0]);start=null;dist=null;paint();renderTable();msg("All BFS runs done.")};
+function renderTable(){
+ const ids=Object.keys(ecc).sort((a,b)=>ecc[a]-ecc[b]||a-b);
+ const min=Math.min(...ids.map(i=>ecc[i]));
+ document.getElementById("t").innerHTML="<tr><th>Light</th><th>Farthest distance</th></tr>"+
+  ids.map(i=>`<tr class="${ecc[i]===min&&ids.length===9?"win":""}"><td>${i}</td><td>${ecc[i]}</td></tr>`).join("");
+ document.getElementById("res").textContent=ids.length===9?`Smallest farthest distance = ${min} -> middle light is ${ids.filter(i=>ecc[i]===min).join(", ")}`:`${ids.length}/9 lights done`}
+paint();
+</script></body></html>
